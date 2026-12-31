@@ -13,6 +13,7 @@ dialog{background:#1c1319;color:inherit;padding:26px;text-align:center;border-ra
 #welcome:before{left:0;mask-image:none;background-position:center 18%}#welcome:after{background:linear-gradient(0deg,#10080c 7%,#11080dd9 30%,transparent 72%)}section{top:auto;left:6%;bottom:28%;transform:none}h1{font-size:min(13vw,9vh)}.actions{margin:2vh 0 1vh}.actions button,.bar button,header button{font-size:14px;padding:11px 15px}#tiles{grid-template-columns:repeat(3,1fr);gap:5px}#tiles button{height:8vh}#tiles span{font-size:13px;letter-spacing:0}#tiles canvas{top:26%;right:-6%}.legend{margin-bottom:9px}footer{bottom:3vh}header div{gap:4px}#home{font-size:16px;gap:4px}#home small{font-size:7px}#status{top:11%;max-width:73%;font-size:12px;left:58%}#back{top:11%;padding:8px 9px;font-size:12px}.panel{top:auto;bottom:12%;left:50%;right:auto;transform:translateX(-50%);width:min(94%,550px);padding:8px 12px;border-radius:16px}#series{display:none}.title{margin:0 0 4px}.title strong{font-size:18px}#looks{grid-template-columns:repeat(4,1fr)}#looks button{height:9vh;padding-top:6vh;font-size:12px}.tools{margin-top:4px}.tools button{padding:5px}.bar{bottom:2%;gap:5px}.kicker{font-size:10px}}
 @media(max-height:550px) and (orientation:landscape){#tiles button{height:14vh}.actions{margin:2vh 0}section{top:43%}.panel{padding:7px;top:53%}.title{margin:1px}.title strong{font-size:15px}.bar button,.actions button,header button{padding:6px 12px;font-size:13px}.bar{bottom:1%}#back{top:18%;padding:6px}#status{font-size:12px}.tools{margin-top:2px}#series{display:none}}
 @media(min-aspect-ratio:6/5) and (max-width:1100px){#tiles span{font-size:12px;letter-spacing:0;left:6%}.panel{width:25vw;padding:10px}#status{font-size:12px}}
+#wave{position:absolute;top:22%;left:4%;font-size:13px;background:#10090dbb}#wave.on{color:#ffda87}@media(max-aspect-ratio:6/5){#wave{top:17%;left:4%;padding:8px}}
 </style>
 <body>
 <header><button id="home"><svg viewBox="0 0 50 50" width="41" fill="none" stroke="currentColor"><path d="M25 1Q27 23 47 25Q27 27 25 49Q23 27 3 25Q23 23 25 1" fill="currentColor"/><ellipse cx="25" cy="25" rx="24" ry="11" transform="rotate(-43 25 25)"/></svg><span>原力城市<small>FORCECITY AI</small></span></button>
@@ -35,7 +36,7 @@ dialog{background:#1c1319;color:inherit;padding:26px;text-align:center;border-ra
 <div id="tune" hidden>拖动衣服调整位置<br><input aria-label="大小" id="size" type="range" min="55" max="160" value="100"><button id="reset">复位</button></div>
 </div>
 <div class="bar"><button class="file">换照片</button><button id="snap" class="gold">拍照 · 3s</button><button id="record">录短片</button></div>
-<button id="back">‹　返回</button>
+<button id="wave">挥手换装 · 关</button><button id="back">‹　返回</button>
 </main>
 <dialog id="review"><div class="kicker">FORCECITY　 /　 PORTRAIT</div><h2 id="result"></h2><img id="photo"><video id="clip" playsinline controls hidden></video><p>仅保存在本机，请及时下载</p><button id="again">再试一套</button> <a class="gold" id="save">保存到本机</a></dialog>
 <dialog id="help"><h2 id="why"></h2><p id="tips"></p><button id="dismiss">返回</button> <button class="gold file">上传照片</button></dialog>
@@ -52,11 +53,11 @@ await Promise.all(Object.keys(assets).map(async k=>pics[k]=await load('data:imag
 let selected=1,stream,source,session=0,active=false,pose,hands,modelPromise,handPromise,poseFailed=false,handFailed=false,box=null,mask=null,seg=true,soft=true,zoom=1,dx=0,dy=0,drag,dirty=false,flash=0,busy=false,rec,finish=0,lastTime=0,lastHand=0,vSince=0,vHeld=false,wave=null,cool=0,lastSeen=0,miss=false,outputURL,ac,timer
 const group=()=>Math.floor(selected/4)
 const atlas=names.map((_,i)=>{
- const c=canvas(362,362),g=c.getContext('2d')
+ const c=canvas(362,362),g=c.getContext('2d',{willReadFrequently:true})
  g.drawImage(pics['look'+Math.floor(i/12)],i%4*362,Math.floor(i%12/4)*362,362,362,0,0,362,362)
  return c
 })
-function thumb(i){let c=canvas(240,240);c.getContext('2d').drawImage(atlas[i],0,0,240,240);return c}
+function thumb(i){let c=canvas(240,240);c.getContext('2d',{willReadFrequently:true}).drawImage(atlas[i],0,0,240,240);return c}
 $('total').textContent='06 系列　 /　24 套造型'
 themes.forEach((t,i)=>{
  let b=document.createElement('button'),j=[1,4,8,12,16,21][i]
@@ -81,14 +82,23 @@ $('sound').onclick=async()=>{
 $('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{info('浏览器暂不支持全屏','可以在电脑浏览器中按 F11 进入全屏。')}}
 function info(title,desc){$('why').textContent=title;$('tips').textContent=desc;$('help').showModal()}
 $('dismiss').onclick=()=>$('help').close()
-const bytes=k=>Uint8Array.from(atob(data[k]),s=>s.charCodeAt(0))
+const bytes=k=>{
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(data[k])
+ let s=atob(data[k]),b=new Uint8Array(s.length)
+ for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)
+ return b
+}
 const url=(k,type)=>URL.createObjectURL(new Blob([bytes(k)],{type}))
-let vision,files
+let vision,files,parts,joints,cut,chin,swap=false,lastParts=0
 const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'
 async function init(){
  vision=await import(data.js?url('js','text/javascript'):base+'/vision_bundle.mjs')
  files=data.js?{wasmLoaderPath:url('loader','text/javascript'),wasmBinaryPath:url('wasm','application/wasm')}:await vision.FilesetResolver.forVisionTasks(base+'/wasm')
- pose=await vision.PoseLandmarker.createFromOptions(files,{baseOptions:options('pose'),runningMode:'VIDEO',numPoses:1,outputSegmentationMasks:true,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4})
+ const tracker=await vision.PoseLandmarker.createFromOptions(files,{baseOptions:options('pose'),runningMode:'IMAGE',numPoses:1,outputSegmentationMasks:false,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4})
+ try{
+ parts=await vision.ImageSegmenter.createFromOptions(files,{baseOptions:data.js?{modelAssetBuffer:bytes('multi')}:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite'},runningMode:'VIDEO',outputCategoryMask:true,outputConfidenceMasks:false})
+ }catch(e){console.warn('衣物分割未启动',e)}
+ pose=tracker;dirty=paint=true
 }
 function options(k){return data.js?{modelAssetBuffer:bytes(k)}:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/'+(k==='pose'?'pose_landmarker/pose_landmarker_lite':'hand_landmarker/hand_landmarker')+'/float16/1/'+(k==='pose'?'pose_landmarker_lite':'hand_landmarker')+'.task'}}
 function prepare(live){
@@ -97,7 +107,7 @@ function prepare(live){
 }
 function leave(){
  session++;active=false;busy=false;clearTimeout(autoStop);if(rec?.state==='recording')rec.stop()
- stream?.getTracks().forEach(t=>t.stop());cam.srcObject=null;stream=null;source=null;mask=null;box=null;wave=null;vSince=0;vHeld=false;drag=null;miss=false;lastSeen=0
+ stream?.getTracks().forEach(t=>t.stop());cam.srcObject=null;stream=null;source=null;mask=cut=joints=chin=null;box=null;wave=null;vSince=0;vHeld=false;drag=null;miss=false;lastSeen=0
  $('welcome').hidden=false;$('studio').hidden=true;$('count').textContent='';$('tune').hidden=true;$('fit').classList.remove('on');$('start').textContent='开启魔镜　 ⟶';$('record').textContent='录短片';$('snap').disabled=false
  ctx.clearRect(0,0,stage.width,stage.height);clearReview()
 }
@@ -110,7 +120,7 @@ async function start(){
  const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user'},audio:false})
  if(id!==session){s.getTracks().forEach(t=>t.stop());return}
  stream=s;cam.srcObject=s;await cam.play();if(id===session)open(cam)
- }catch(e){if(id!==session)return;leave();info('暂时无法开启摄像头',e.name==='NotAllowedError'?'请在地址栏的网站权限里允许摄像头，再重新打开魔镜。也可以上传正面半身照。':e.message==='insecure'?'请解压后用桌面版 Chrome 或 Edge 直接打开 Mirror.html，或通过 localhost / HTTPS 访问。':'请检查摄像头是否连接或被占用，也可在这里用正面半身照片试衣。')}
+ }catch(e){if(id!==session)return;leave();info('暂时无法开启摄像头',e.name==='NotAllowedError'?'请在地址栏的网站权限里允许摄像头，再重新打开魔镜。也可以上传正面半身照。':e.message==='insecure'?'请解压后用桌面版 Chrome 或 Edge 直接打开 Mirror_v1.1.html，或通过 localhost / HTTPS 访问。':'请检查摄像头是否连接或被占用，也可在这里用正面半身照片试衣。')}
 }
 $('start').onclick=start
 document.querySelectorAll('.file').forEach(b=>b.onclick=()=>{$('help').close();$('pick').click()})
@@ -120,10 +130,11 @@ $('pick').onchange=async e=>{
 }
 let frame,g,mini,mgx,paint=true
 function open(im){
- source=im;active=true;dirty=true;prepare(im===cam);select(selected);reset()
+ $('wave').hidden=im!==cam;$('snap').textContent=im===cam?'拍照 · 3s':'保存造型'
+ detail=null;source=im;active=true;dirty=true;prepare(im===cam);select(selected);reset()
  let w=im.videoWidth||im.naturalWidth,h=im.videoHeight||im.naturalHeight,r=Math.min(1440/w,1440/h,1)
  frame=canvas(Math.max(1,Math.round(w*r)),Math.max(1,Math.round(h*r)));g=frame.getContext('2d',{willReadFrequently:true})
- let k=384/Math.max(frame.width,frame.height)
+ let k=(im===cam?384:640)/Math.max(frame.width,frame.height)
  mini=canvas(Math.max(1,Math.round(frame.width*k)),Math.max(1,Math.round(frame.height*k)));mgx=mini.getContext('2d',{willReadFrequently:true});paint=true
  $('welcome').hidden=true;$('studio').hidden=false;seg=soft=true;sync();cool=performance.now()+1300
  resize();loop(session)
@@ -144,22 +155,163 @@ stage.onpointermove=e=>{if(drag){dx=drag[2]+(e.clientX-drag[0])/innerWidth;dy=dr
 stage.onpointerup=stage.onpointercancel=()=>drag=null
 function track(t){
  let w=frame.width,h=frame.height
- pose.detectForVideo(mini,t,r=>{
+ pose.detect(mini,r=>{
  const p=r.landmarks[0]
- if(!p||Math.min(p[11].visibility,p[12].visibility)<.32){if(t-lastSeen>650){miss=true;mask=null;box=null}return}
+ if(!p||Math.min(p[11].visibility,p[12].visibility)<.32){if(dirty||t-lastSeen>650){miss=true;mask=cut=joints=chin=null;box=null}return}
  let [l,b]=[p[11],p[12]].sort((a,b)=>a.x-b.x),mid=(l.x+b.x)/2,y=(l.y+b.y)/2
  let width=Math.hypot((b.x-l.x)*w,(b.y-l.y)*h)
- if(width<w*.06||width>w*1.2||y>1.15||y<.02){miss=true;mask=null;box=null;return}
+ if(width<w*.06||width>w*1.2||y>1.15||y<.02){miss=true;mask=cut=joints=chin=null;box=null;return}
  lastSeen=t;miss=false
+ const ear=Math.hypot((p[7].x-p[8].x)*w,(p[7].y-p[8].y)*h)
+ if(ear>.20*width&&ear<.85*width)width=Math.max(width,ear*1.96)
+ if(Math.min(p[23].visibility,p[24].visibility)>.6){
+  let torso=((p[23].y+p[24].y)/2-y)*h
+  width=Math.max(width,Math.min(torso*.66,width*1.35))
+ }
  let values=[source===cam?1-mid:mid,y,width,Math.max(-.45,Math.min(.45,Math.atan2((b.y-l.y)*h,(b.x-l.x)*w)))*(source===cam?-1:1),p[0].y]
- box=box?box.map((v,i)=>v+(values[i]-v)*.48):values
- let m=r.segmentationMasks?.[0]
- if(m){const array=m.getAsFloat32Array();if(!mask||mask.width!==m.width||mask.height!==m.height)mask=canvas(m.width,m.height)
- let mg=mask.getContext('2d'),pixels=mg.createImageData(m.width,m.height)
- for(let i=0;i<array.length;i++)pixels.data[i*4+3]=(array[i]-.25)*510
- mg.putImageData(pixels,0,0)}
+ box=box?box.map((v,i)=>v+(values[i]-v)*.56):values
+ joints=p.map((v,i)=>{
+  const old=joints?.[i],a=old&&old.visibility>.45?.66:1
+  return {...v,x:v.x*a+(old?.x||0)*(1-a),y:v.y*a+(old?.y||0)*(1-a)}
  })
+ })
+ if(parts&&box&&(dirty||t-lastParts>105)){
+  try{parts.segmentForVideo(mini,t,r=>separate(r.categoryMask));lastParts=t}
+  catch(e){console.warn(e);parts=cut=mask=null}
+ }
 }
+// MediaPipe multiclass labels: background, hair, skin, face, clothing, accessories.
+function separate(m){
+ const w=m.width,h=m.height,ids=m.getAsUint8Array()
+ if(!mask||mask.width!==w||mask.height!==h){mask=canvas(w,h);cut=canvas(w,h)}
+ const a=mask.getContext('2d',{willReadFrequently:true}),b=cut.getContext('2d',{willReadFrequently:true}),all=a.createImageData(w,h),front=b.createImageData(w,h)
+ const nose=joints[0],span=box[2]/frame.width*w,neckY=box[1]*h
+ let bottom=0
+ for(let y=0;y<h;y++){
+  let count=0
+  for(let x=0;x<w;x++){
+   const i=y*w+x,id=ids[i],offset=4*i+3
+   if(!id)continue
+   all.data[offset]=255
+   const head=Math.abs(x-nose.x*w)<span*.45&&y<neckY+span*.1
+   if(id===3&&head&&Math.abs(x-nose.x*w)<span*.15)count++
+   if(id===1||id===3||(id===5&&head&&y<neckY-span*.15))front.data[offset]=255
+  }
+  if(count>span*.045)bottom=y
+ }
+ let est=bottom>nose.y*h&&bottom<neckY+span*.12?bottom/h:nose.y+.22*span/h
+ chin=chin?chin*.42+est*.58:est
+ a.putImageData(all,0,0);b.putImageData(front,0,0)
+ // A separate layer keeps fingers visible even when they cross the garment.
+ b.save();b.strokeStyle='#fff';b.lineCap='round'
+ for(const k of [15,16]){
+  const wrist=joints[k]
+  if(wrist.visibility<.42)continue
+  for(let i=k+2;i<=k+6;i+=2){
+   b.lineWidth=span*.165;b.beginPath();b.moveTo(wrist.x*w,wrist.y*h);b.lineTo(joints[i].x*w,joints[i].y*h);b.stroke()
+  }
+ }
+ b.restore()
+ const pix=b.getImageData(0,0,w,h)
+ for(let i=0;i<ids.length;i++)if(ids[i]!==2)pix.data[i*4+3]=front.data[i*4+3]
+ b.putImageData(pix,0,0)
+}
+const clamp=(x,l,r)=>Math.max(l,Math.min(r,x))
+const length2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})
+let detail
+function dress({W,H,w,h,s,ax,ay,left,top,sw,angle,use}){
+ const unit=sw*s,wide=unit*zoom,tex=atlas[selected]
+ const point=i=>{let p=joints[i];return {x:left+(source===cam?1-p.x:p.x)*w*s,y:top+p.y*h*s,v:p.visibility}}
+ const down={x:-Math.sin(angle),y:Math.cos(angle)}
+ const jaw=use&&chin?top+chin*h*s:ay-.22*unit
+ if(use){
+  const base=ay-dy*H
+  ay=clamp(base,jaw+.17*unit,jaw+.285*unit)+dy*H
+ }
+ const neck=use?clamp((jaw-(ay-dy*H))/unit+.026,-.25,-.09):-.15
+ let end={x:ax+down.x*unit*1.42,y:ay+down.y*unit*1.42}
+ if(joints){
+  let hips=mix(point(23),point(24),.5)
+  if(hips.y>ay+unit*.65){
+   end.x=ax+clamp(hips.x-(ax-dx*W),-unit*.5,unit*.5)
+   end.y=ay+clamp(hips.y-(ay-dy*H),unit*1.12,unit*1.85)
+  }
+ }
+ const hem=Math.max(end.y+.16*wide,H-1.85*wide<ay?H+.19*wide:0)
+ if(use){
+  if(hem<H){
+   ctx.save();ctx.beginPath();ctx.rect(0,hem-.14*wide,W,H);ctx.clip();ctx.drawImage(frame,left,top,w*s,h*s);ctx.restore()
+  }
+  // Keep a continuous neckline where a scarf or a tall collar used to be.
+  const nx=clamp((point(7).x+point(8).x)*.5,ax-.26*unit,ax+.26*unit)
+  const pixel=g.getImageData(clamp(Math.round((nx-left)/s),0,w-1),clamp(Math.round((jaw-top)/s-sw*.065),0,h-1),1,1).data
+  const color=pixel[3]>90?Array.from(pixel.slice(0,3)):[180,131,105]
+  const shade=ctx.createLinearGradient(nx,jaw-.04*unit,nx,jaw+.13*unit)
+  for(const [at,f] of [[0,.71],[.6,.94],[1,.68]])shade.addColorStop(at,'rgb('+color.map(c=>Math.round(c*f)).join(',')+')')
+  ctx.beginPath();ctx.moveTo(nx-.116*unit,jaw-.12*unit);ctx.lineTo(nx+.116*unit,jaw-.12*unit)
+  ctx.lineTo(ax+.127*wide,ay+.08*wide);ctx.lineTo(ax-.127*wide,ay+.08*wide);ctx.closePath()
+  ctx.fillStyle=shade;ctx.fill()
+  ctx.save();ctx.clip();ctx.globalAlpha=.38
+  ctx.drawImage(frame,left,top,w*s,h*s);ctx.restore()
+ }else{ctx.drawImage(frame,left,top,w*s,h*s)}
+ // Crop the sleeves from the outer strips, matching the flare toward each cuff.
+ const arms=[]
+ for(const side of [-1,1]){
+  const k=joints?(point(11).x<point(12).x?11:12):11,i=side<0?k:23-k
+  const shoulder={x:ax+side*.5*wide*Math.cos(angle),y:ay+side*.5*wide*Math.sin(angle)+.087*wide}
+  const follow=(n,a,ratio)=>{
+   let straight={x:a.x+side*.105*wide,y:a.y+ratio*unit}
+   if(!joints)return straight
+   let p=point(n),d=length2(a,p)
+   if(d<.07*unit||d>2.3*unit)return straight
+   return mix(straight,p,clamp((p.v-.23)/.37,0,1))
+  }
+  const elbow=follow(i+2,shoulder,.695),wrist=follow(i+4,elbow,.69)
+  arms.push({side,shoulder,elbow,wrist})
+ }
+ function sleeve(a,b,side,lower){
+  const len=length2(a,b)
+  if(len<1)return
+  ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(a.x-b.x,b.y-a.y));ctx.scale(side,1)
+  const r=wide*(lower?.148:.174),cap=lower?.128*wide:.103*wide
+  ctx.beginPath();ctx.moveTo(-r,0);ctx.bezierCurveTo(-r,-cap*1.35,r,-cap*1.35,r,0)
+  ctx.lineTo(r,len);ctx.quadraticCurveTo(0,len+(lower?.026:.18)*wide,-r,len);ctx.closePath();ctx.clip()
+  // Warp consecutive texture bands to follow the taper of the original sleeve.
+  const total=len+cap+(lower?.03:.10)*wide
+  for(let n=0;n<18;n++){
+   const v=(lower?.48:.155)+(lower?.47:.405)*n/18
+   const u=.70+v*.07,strip=.146
+   const x=side>0?u:1-u-strip
+   if(side<0)ctx.scale(-1,1)
+   ctx.drawImage(tex,x*362,v*362,strip*362,(lower?.47:.405)*362/18+1,-r,-cap+total*n/18,2*r,total/18+1)
+   if(side<0)ctx.scale(-1,1)
+  }
+  ctx.restore()
+ }
+ for(const a of arms)sleeve(a.shoulder,a.elbow,a.side,false)
+ // Piecewise horizontal warp between shoulder and hip instead of rotating a single card.
+ const y0=ay+neck*unit-.012*wide,bodyW=wide*1.88
+ ctx.save();ctx.translate(ax,ay);ctx.rotate(angle)
+ const localEnd=(end.x-ax)*Math.cos(angle)+(end.y-ay)*Math.sin(angle)
+ const height=hem-y0
+ for(let j=0;j<54;j++){
+  let t=j/54,curve=clamp((t-.12)/.88,0,1)
+  let half=t<.15?.324:t<.32?.324-(t-.15)*.555:.23+.055*Math.max(0,t-.59)
+  let stretch=t<.17?1:1+.075*curve
+  ctx.drawImage(tex,(.5-half)*362,t*362,half*724,362/54+.6,curve*localEnd-half*bodyW*stretch,y0-ay+t*height,2*half*bodyW*stretch,height/54+1)
+ }
+ ctx.restore()
+ for(const a of arms)sleeve(a.elbow,a.wrist,a.side,true)
+ if(use){
+  if(!detail||detail.width!==w||detail.height!==h)detail=canvas(w,h)
+  let d=detail.getContext('2d',{willReadFrequently:true});d.clearRect(0,0,w,h);d.drawImage(frame,0,0)
+  d.save();d.globalCompositeOperation='destination-in'
+  if(source===cam){d.translate(w,0);d.scale(-1,1)}
+  d.drawImage(cut,0,0,w,h);d.restore();ctx.drawImage(detail,left,top,w*s,h*s)
+ }
+}
+$('wave').onclick=()=>{swap=!swap;$('wave').classList.toggle('on',swap);$('wave').textContent=swap?'挥手换装 · 开':'挥手换装 · 关';wave=null}
 function gesture(t){
  let p=hands.detectForVideo(mini,t).landmarks[0]
  if(!p){vSince=0;vHeld=false;wave=null;return}
@@ -167,7 +319,7 @@ function gesture(t){
  let v=d(8)>d(6)*1.18&&d(12)>d(10)*1.18&&d(16)<d(14)*1.12&&d(20)<d(18)*1.12
  if(v){wave=null;if(!vSince)vSince=t;if(t-vSince>540&&!vHeld&&!busy){vHeld=true;snap()}return}
  vHeld=false;vSince=0
- if(t<cool||busy||d(16)<d(14)||d(8)<d(6)){wave=null;return}
+ if(!swap||t<cool||busy||d(16)<d(14)||d(8)<d(6)){wave=null;return}
  let x=1-p[9].x
  if(!wave||t-wave.t>750)wave={x,t}
  if(Math.abs(x-wave.x)>.155){select(selected+Math.sign(x-wave.x));wave=null;cool=t+1150}
@@ -188,43 +340,36 @@ function render(t){
  else {ctx.save();ctx.globalAlpha=.3;cover(frame,0,0,w,h);ctx.restore()}
  const [cx,cy,sw,angle,nose]=box||[.5,.43,w*.38,0,.22]
  let s=H/h
- if(use)s=Math.max(s,Math.min(H*(vertical?.27:.37)/sw,s*2))
- const x=Math.max(W*.04,Math.min(W*.96,vertical?W*.5:W*.44)),top=Math.min(0,Math.max(H-h*s,H*(vertical?.22:.28)-nose*h*s))
+ if(use){
+  const openArms=joints[13].visibility>.55&&joints[14].visibility>.55&&Math.abs(joints[13].x-joints[14].x)*w>1.52*sw
+  const fit=openArms?Math.min(.27,W/H*.172):(vertical?.32:.39)
+  s=Math.max(s,Math.min(H*fit/sw,s*4.6))
+ }
+ const x=Math.max(W*.04,Math.min(W*.96,vertical?W*.5:W*.44)),top=Math.min(0,Math.max(H-h*s,H*(vertical?.20:.24)-nose*h*s))
  let left=x-cx*w*s
  if(!use&&w*s>=W)left=Math.min(0,Math.max(W-w*s,left))
- let width=sw*s*1.78*zoom
  let ax=left+cx*w*s+dx*W,ay=top+cy*h*s+dy*H
- ctx.save()
- if(use&&ay+width*.81>=H&&(cy-nose)*h>sw*.62&&Math.abs(dx)<.03&&Math.abs(dy)<.03&&zoom===1){
-  // Keep the head and taper the neck into the new collar on close portraits.
-  ctx.translate(ax,ay);ctx.rotate(angle);ctx.beginPath()
-  let reach=3*(W+H)
-  ctx.moveTo(-reach,-reach);ctx.lineTo(reach,-reach)
-  ctx.lineTo(reach,-width*.195);ctx.lineTo(width*.165,-width*.195)
-  ctx.lineTo(width*.095,-width*.125);ctx.lineTo(width*.21,width*.12)
-  ctx.lineTo(-width*.21,width*.12);ctx.lineTo(-width*.095,-width*.125)
-  ctx.lineTo(-width*.165,-width*.195);ctx.lineTo(-reach,-width*.195);ctx.closePath();ctx.clip()
-  ctx.setTransform(1,0,0,1,0,0)
- }
- ctx.drawImage(frame,left,top,w*s,h*s);ctx.restore()
- ctx.save();ctx.translate(left+cx*w*s+dx*W,top+cy*h*s+dy*H);ctx.rotate(angle)
- ctx.drawImage(atlas[selected],-width*.5,-width*.15-Math.max(0,Math.min(width*.10,(cy-nose)*h*s*.65-width*.15)),width,width*1.10);ctx.restore()
+ if(box)dress({W,H,w,h,s,ax,ay,left,top,sw,angle,use})
+ else ctx.drawImage(frame,left,top,w*s,h*s)
  let glow=Math.max(0,1-(t-flash)/680)
  ctx.save();ctx.globalCompositeOperation='screen'
  for(let i=0;i<45;i++){let xx=W*(.5+.49*Math.sin(i*42+t*.00007)),yy=H*(1-((i*.317+t*.000045)%1));ctx.globalAlpha=.15+.22*(1+Math.sin(i+t*.002));ctx.fillStyle='#ffda8c';ctx.beginPath();ctx.arc(xx,yy,1+i%3,0,7);ctx.fill()}
  if(glow){let grad=ctx.createLinearGradient(0,0,0,H);for(let [p,a] of [[0,0],[.5,.42],[1,0]])grad.addColorStop(p,'rgba(255,216,137,'+a*glow+')');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H)}
  ctx.restore()
 }
+let lastDraw=''
 function loop(id){
  if(!active||id!==session)return
  requestAnimationFrame(()=>loop(id))
  if($('review').open)return
+ if(!busy){$('snap').disabled=$('record').disabled=!box}
  const t=performance.now()
  if(pose&&!poseFailed&&(dirty||(source===cam&&t-lastTime>85))){
  try{mgx.drawImage(source,0,0,mini.width,mini.height);track(t);paint=true;dirty=false;lastTime=t}catch(e){poseFailed=true;console.warn(e)}}
  if(hands&&!handFailed&&source===cam&&t-lastHand>135){try{gesture(t);lastHand=t}catch(e){handFailed=true;console.warn(e)}}
- render(t)
- let txt=poseFailed?'手动试衣 · 拖动定位，点微调改大小':!pose?'正在准备本机识别…':miss?'请露出双肩，或拖动衣服手动对齐':source!==cam?'拖动调整位置 · 微调大小':handFailed?'手势暂不可用 · 请点选造型':!hands?'正在启动手势…':vSince?'保持剪刀手，即将拍照':'挥手换装　·　比耶拍照'
+ const key=[selected,dx,dy,zoom,stage.width,stage.height,soft,seg,!!box].join()
+ if(source===cam||busy||paint||lastDraw!==key||t-flash<810){render(t);lastDraw=key}
+ let txt=poseFailed?'识别未启动 · 请使用离线包重试':!pose?'正在准备本机识别…':miss?'请正面露出双肩，或换一张半身照':!parts?'衣物分割不可用 · 仅跟随动作':source!==cam?'拖动调整位置 · 微调大小':!box?'请让双肩入镜':box[2]>frame.height*.56?'稍退一步，让双肘和手腕入镜':handFailed?'手势暂不可用 · 请点选造型':!hands?'正在启动手势…':vSince?'保持剪刀手，即将拍照':swap?'挥手换装　·　比耶拍照':'抬手试试衣袖　·　比耶拍照'
  if(rec?.state==='recording')txt='正在录制　'+Math.max(0,Math.ceil((finish-t)/1000))+' s'
  if(status.textContent!==txt)status.textContent=txt
 }
@@ -240,11 +385,11 @@ function show(blob,video){
 }
 $('again').onclick=clearReview;$('review').oncancel=clearReview
 async function snap(){
- if(!active||busy||$('review').open)return
+ if(!active||!box||busy||$('review').open)return
  busy=true;let id=session
- for(let i=3;i;i--){$('count').textContent=i;if(ac?.state==='running')tone(523,.08,.25);await new Promise(r=>setTimeout(r,1000));if(session!==id)return}
+ for(let i=source===cam?3:0;i;i--){$('count').textContent=i;if(ac?.state==='running')tone(523,.08,.25);await new Promise(r=>setTimeout(r,1000));if(session!==id)return}
  $('count').textContent=''
- stage.toBlob(b=>{if(id===session)show(b,false)},'image/jpeg',.96)
+ render(performance.now()+900);stage.toBlob(b=>{if(id===session)show(b,false)},'image/jpeg',.96)
 }
 $('snap').onclick=snap
 let autoStop
