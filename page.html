@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>万象衣橱 · 原力城市 AI</title>
+<style>/*STYLE*/</style>
+<body>
+<header><button id="home"><svg viewBox="0 0 50 50" width="41" fill="none" stroke="currentColor"><path d="M25 1Q27 23 47 25Q27 27 25 49Q23 27 3 25Q23 23 25 1" fill="currentColor"/><ellipse cx="25" cy="25" rx="24" ry="11" transform="rotate(-43 25 25)"/></svg><span>原力城市<small>FORCECITY AI</small></span></button>
+<div><button id="sound">♫　音乐</button><button id="full">⛶　全屏</button></div></header>
+<main id="welcome">
+<section><div class="kicker">AI MAGIC MIRROR</div>
+<h1>万象衣橱</h1><p>走进镜中，遇见另一个自己。</p>
+<div class="actions"><button class="gold" id="start">开启魔镜　 ⟶</button><button class="file">上传照片</button></div>
+<small>正面半身入镜　 ·　 影像仅在本机处理</small></section>
+<footer><div class="legend">探索系列 <i></i> <em id="total"></em></div><div id="tiles"></div></footer>
+</main>
+<main id="studio" hidden>
+<canvas id="stage" width="1280" height="960"></canvas>
+<div id="status" role="status"></div><div id="count"></div>
+<div class="panel">
+<div id="series"></div>
+<div class="title"><button id="prev">‹</button><strong id="theme"></strong><button id="next">›</button></div>
+<div id="looks"></div>
+<div class="tools"><button id="bg">场景</button><button id="beauty">柔光</button><button id="fit">微调</button></div>
+<div id="tune" hidden>拖动衣服调整位置<br><input aria-label="大小" id="size" type="range" min="55" max="160" value="100"><button id="reset">复位</button></div>
+</div>
+<div class="bar"><button class="file">换照片</button><button id="snap" class="gold">拍照 · 3s</button><button id="record">录短片</button></div>
+<button id="back">‹　返回</button>
+</main>
+<dialog id="review"><div class="kicker">FORCECITY　 /　 PORTRAIT</div><h2 id="result"></h2><img id="photo"><video id="clip" playsinline controls hidden></video><p>仅保存在本机，请及时下载</p><button id="again">再试一套</button> <a class="gold" id="save">保存到本机</a></dialog>
+<dialog id="help"><h2 id="why"></h2><p id="tips"></p><button id="dismiss">返回</button> <button class="gold file">上传照片</button></dialog>
+<input type="file" accept="image/*" hidden id="pick"><video id="cam" playsinline muted hidden></video>
+<script type="module">/*APP*/</script></body></html>
