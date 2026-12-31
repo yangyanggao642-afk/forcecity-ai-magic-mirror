@@ -11,3 +11,15 @@ dialog{background:#1c1319;color:inherit;padding:26px;text-align:center;border-ra
 @media(max-height:550px) and (orientation:landscape){#tiles button{height:14vh}.actions{margin:2vh 0}section{top:43%}.panel{padding:7px;top:53%}.title{margin:1px}.title strong{font-size:15px}.bar button,.actions button,header button{padding:6px 12px;font-size:13px}.bar{bottom:1%}#back{top:18%;padding:6px}#status{font-size:12px}.tools{margin-top:2px}#series{display:none}}
 @media(min-aspect-ratio:6/5) and (max-width:1100px){#tiles span{font-size:12px;letter-spacing:0;left:6%}.panel{width:25vw;padding:10px}#status{font-size:12px}}
 #wave{position:absolute;top:22%;left:4%;font-size:13px;background:#10090dbb}#wave.on{color:#ffda87}@media(max-aspect-ratio:6/5){#wave{top:17%;left:4%;padding:8px}}
+#lab{width:min(94vw,820px);max-height:94dvh;overflow:auto;background:radial-gradient(ellipse at top,#382124,#160e13 75%);border-color:#c99c6155}
+#lab h2{letter-spacing:.14em;margin:12px 0 16px}#quit{position:absolute;right:12px;top:12px;font-size:22px;border:0;padding:4px 10px}
+#pair,#row{display:flex;justify-content:center;gap:12px}figure{position:relative;flex:1;margin:0;background:#0e080b;border-radius:12px;overflow:hidden}
+#pair img{width:100%;height:min(51vh,62vw);display:block;object-fit:contain;max-height:none}
+figcaption{position:absolute;bottom:10px;left:12px;font-size:12px;border-radius:40px;background:#140b0dc9;padding:6px 12px;color:#fce4bc}
+#notice{max-width:580px;margin:12px auto;letter-spacing:.05em;font-size:14px}#row{flex-wrap:wrap}
+#agree{display:block;margin:12px auto;color:#efd1a3;font-size:14px}
+#original{position:absolute;top:22%;left:4%;background:#10090dbb}
+#sample{border:none;background:transparent;color:#f6d095;padding-left:6px}
+#ai{white-space:nowrap}#studio:has(#original:not([hidden])):has(#snap[hidden]) .tools,#studio:has(#original:not([hidden])):has(#snap[hidden]) #tune{display:none}
+@media(max-width:1100px){.bar button,.actions button{font-size:14px;padding:11px 14px}.actions{gap:4px}}
+@media(max-width:650px){#original{top:17%;font-size:12px;padding:6px 10px}#lab{padding:20px 12px}#pair,#row{gap:6px}#row>*{font-size:13px;padding:10px}#lab .kicker{font-size:9px}#lab h2{font-size:20px}#notice{font-size:13px}#sample{font-size:12px;padding:4px}.bar button,.actions button{font-size:13px;padding:10px}.bar{gap:2px;padding:5px}.actions button{padding:10px 12px}}

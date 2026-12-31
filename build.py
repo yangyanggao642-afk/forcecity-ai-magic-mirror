@@ -9,9 +9,9 @@ for offline in [False,True]:
  data={k:encode(p) for k,p in models.items()} if offline else {}
  html=P('page.html').read_text().replace('/*STYLE*/',P('style.css').read_text()).replace('/*APP*/',P('app.js').read_text()).replace('/*ASSETS*/',json.dumps(assets)).replace('/*MODELS*/',json.dumps(data))
  if offline:
-  P('../Mirror_v1.1.html').write_text(html)
-  with zipfile.ZipFile('../ForceCity_Mirror_v1.1.zip','w',8) as z:
-   z.writestr('Mirror_v1.1.html',html)
-   for f in ['README.md','LICENSE-mediapipe.txt']:
+  P('../Mirror_v2.html').write_text(html)
+  with zipfile.ZipFile('../ForceCity_Mirror_v2.zip','w',8) as z:
+   z.writestr('Mirror_v2.html',html)
+   for f in ['README.md','LICENSE-mediapipe.txt','portrait.py','Start.bat']:
     if P(f).exists():z.write(f)
  else:P('index.html').write_text(html)

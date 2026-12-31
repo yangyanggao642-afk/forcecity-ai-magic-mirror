@@ -8,8 +8,8 @@
 <main id="welcome">
 <section><div class="kicker">AI MAGIC MIRROR</div>
 <h1>万象衣橱</h1><p>走进镜中，遇见另一个自己。</p>
-<div class="actions"><button class="gold" id="start">开启魔镜　 ⟶</button><button class="file">上传照片</button></div>
-<small>正面半身入镜　 ·　 影像仅在本机处理</small></section>
+<div class="actions"><button class="gold" id="start">开启魔镜　 ⟶</button><button class="file">上传照片</button><button id="sample">写真样片</button></div>
+<small>正面半身入镜　 ·　 本机预览，请求写真前单独授权</small></section>
 <footer><div class="legend">探索系列 <i></i> <em id="total"></em></div><div id="tiles"></div></footer>
 </main>
 <main id="studio" hidden>
@@ -22,9 +22,17 @@
 <div class="tools"><button id="bg">场景</button><button id="beauty">柔光</button><button id="fit">微调</button></div>
 <div id="tune" hidden>拖动衣服调整位置<br><input aria-label="大小" id="size" type="range" min="55" max="160" value="100"><button id="reset">复位</button></div>
 </div>
-<div class="bar"><button class="file">换照片</button><button id="snap" class="gold">拍照 · 3s</button><button id="record">录短片</button></div>
-<button id="wave">挥手换装 · 关</button><button id="back">‹　返回</button>
+<div class="bar"><button class="file">换照片</button><button id="snap">拍照 · 3s</button><button id="ai" class="gold">✦ AI 写真</button><button id="record">录短片</button></div>
+<button id="original" hidden>查看试穿预览</button><button id="wave">挥手换装 · 关</button><button id="back">‹　返回</button>
 </main>
+<dialog id="lab">
+<button id="quit" aria-label="关闭写真馆">×</button><div class="kicker">PORTRAIT ATELIER</div>
+<h2 id="heading">写真试衣</h2>
+<div id="pair"><figure><img id="before"><figcaption>原片</figcaption></figure>
+<figure><img id="after"><figcaption id="caption">所选服装</figcaption></figure></div>
+<p id="notice" role="status"></p>
+<label id="agree"><input id="permit" type="checkbox"> 我有权使用此照片，同意发送至阿里云百炼生成写真</label>
+<div id="row"><button id="closeLab">返回</button><button id="kit">导出换装素材</button><button class="gold" id="make">生成写真</button><a id="download" class="gold" hidden>保存成片</a></div></dialog>
 <dialog id="review"><div class="kicker">FORCECITY　 /　 PORTRAIT</div><h2 id="result"></h2><img id="photo"><video id="clip" playsinline controls hidden></video><p>仅保存在本机，请及时下载</p><button id="again">再试一套</button> <a class="gold" id="save">保存到本机</a></dialog>
 <dialog id="help"><h2 id="why"></h2><p id="tips"></p><button id="dismiss">返回</button> <button class="gold file">上传照片</button></dialog>
 <input type="file" accept="image/*" hidden id="pick"><video id="cam" playsinline muted hidden></video>

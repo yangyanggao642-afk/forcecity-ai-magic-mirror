@@ -7,6 +7,7 @@ const load=async src=>{let im=new Image;im.src=src;await im.decode();return im}
 const pics={}
 document.body.style.setProperty('--hero','url(data:image/webp;base64,'+assets.hero+')')
 await Promise.all(Object.keys(assets).map(async k=>pics[k]=await load('data:image/webp;base64,'+assets[k])))
+let original=false
 let selected=1,stream,source,session=0,active=false,pose,hands,modelPromise,handPromise,poseFailed=false,handFailed=false,box=null,mask=null,seg=true,soft=true,zoom=1,dx=0,dy=0,drag,dirty=false,flash=0,busy=false,rec,finish=0,lastTime=0,lastHand=0,vSince=0,vHeld=false,wave=null,cool=0,lastSeen=0,miss=false,outputURL,ac,timer
 const group=()=>Math.floor(selected/4)
 const atlas=names.map((_,i)=>{
@@ -63,6 +64,7 @@ function prepare(live){
  if(live)handPromise??=modelPromise.then(async()=>{if(pose)hands=await vision.HandLandmarker.createFromOptions(files,{baseOptions:options('hand'),runningMode:'VIDEO',numHands:1})}).catch(e=>{console.warn(e);handFailed=true})
 }
 function leave(){
+ if($('lab').open)closePortrait()
  session++;active=false;busy=false;clearTimeout(autoStop);if(rec?.state==='recording')rec.stop()
  stream?.getTracks().forEach(t=>t.stop());cam.srcObject=null;stream=null;source=null;mask=cut=joints=chin=null;box=null;wave=null;vSince=0;vHeld=false;drag=null;miss=false;lastSeen=0
  $('welcome').hidden=false;$('studio').hidden=true;$('count').textContent='';$('tune').hidden=true;$('fit').classList.remove('on');$('start').textContent='开启魔镜　 ⟶';$('record').textContent='录短片';$('snap').disabled=false
@@ -87,8 +89,10 @@ $('pick').onchange=async e=>{
 }
 let frame,g,mini,mgx,paint=true
 function open(im){
- $('wave').hidden=im!==cam;$('snap').textContent=im===cam?'拍照 · 3s':'保存造型'
- detail=null;source=im;active=true;dirty=true;prepare(im===cam);select(selected);reset()
+ original=im!==cam;$('original').hidden=!original;$('original').textContent='查看试穿预览'
+ $('record').hidden=original;$('snap').hidden=original
+ $('wave').hidden=im!==cam;$('snap').textContent=im===cam?'拍照 · 3s':'保存预览'
+ detail=null;source=im;active=true;dirty=true;if(!original)prepare(true);select(selected);reset()
  let w=im.videoWidth||im.naturalWidth,h=im.videoHeight||im.naturalHeight,r=Math.min(1440/w,1440/h,1)
  frame=canvas(Math.max(1,Math.round(w*r)),Math.max(1,Math.round(h*r)));g=frame.getContext('2d',{willReadFrequently:true})
  let k=(im===cam?384:640)/Math.max(frame.width,frame.height)
@@ -318,12 +322,25 @@ let lastDraw=''
 function loop(id){
  if(!active||id!==session)return
  requestAnimationFrame(()=>loop(id))
- if($('review').open)return
+ if($('review').open||$('lab').open)return
  if(!busy){$('snap').disabled=$('record').disabled=!box}
  const t=performance.now()
- if(pose&&!poseFailed&&(dirty||(source===cam&&t-lastTime>85))){
+ if(!original&&pose&&!poseFailed&&(dirty||(source===cam&&t-lastTime>85))){
  try{mgx.drawImage(source,0,0,mini.width,mini.height);track(t);paint=true;dirty=false;lastTime=t}catch(e){poseFailed=true;console.warn(e)}}
  if(hands&&!handFailed&&source===cam&&t-lastHand>135){try{gesture(t);lastHand=t}catch(e){handFailed=true;console.warn(e)}}
+ if(original){
+  const W=stage.width,H=stage.height,w=source.naturalWidth,h=source.naturalHeight,tall=W/H<1.2
+  const f=Math.min((tall?.94:.65)*W/w,(tall?.50:.91)*H/h)
+  const stamp='photo'+W+'x'+H
+  if(lastDraw!==stamp||paint){
+   ctx.fillStyle='#100b10';ctx.fillRect(0,0,W,H)
+   ctx.save();ctx.globalAlpha=.15;cover(source,0,0,w,h);ctx.restore()
+   ctx.drawImage(source,(tall?.50:.41)*W-w*f/2,(tall?.37:.48)*H-h*f/2,w*f,h*f)
+   lastDraw=stamp;paint=false
+  }
+  status.textContent='原片 · 选好衣服后点「AI 写真」'
+  return
+ }
  const key=[selected,dx,dy,zoom,stage.width,stage.height,soft,seg,!!box].join()
  if(source===cam||busy||paint||lastDraw!==key||t-flash<810){render(t);lastDraw=key}
  let txt=poseFailed?'识别未启动 · 请使用离线包重试':!pose?'正在准备本机识别…':miss?'请正面露出双肩，或换一张半身照':!parts?'衣物分割不可用 · 仅跟随动作':source!==cam?'拖动调整位置 · 微调大小':!box?'请让双肩入镜':box[2]>frame.height*.56?'稍退一步，让双肘和手腕入镜':handFailed?'手势暂不可用 · 请点选造型':!hands?'正在启动手势…':vSince?'保持剪刀手，即将拍照':swap?'挥手换装　·　比耶拍照':'抬手试试衣袖　·　比耶拍照'
@@ -342,7 +359,7 @@ function show(blob,video){
 }
 $('again').onclick=clearReview;$('review').oncancel=clearReview
 async function snap(){
- if(!active||!box||busy||$('review').open)return
+ if(original||!active||!box||busy||$('review').open)return
  busy=true;let id=session
  for(let i=source===cam?3:0;i;i--){$('count').textContent=i;if(ac?.state==='running')tone(523,.08,.25);await new Promise(r=>setTimeout(r,1000));if(session!==id)return}
  $('count').textContent=''
@@ -363,3 +380,86 @@ $('record').onclick=()=>{
 }
 addEventListener('keydown',e=>{if(!active||document.querySelector('dialog[open]')||e.target.type==='range')return
  if(e.key==='ArrowLeft')select(selected-1);if(e.key==='ArrowRight')select(selected+1);if(e.key==='Escape')leave()})
+
+const lab=$('lab')
+let job,portraitURL,jobId=0
+$('original').onclick=()=>{
+ original=!original;paint=dirty=true
+ if(!original)prepare(false)
+ $('original').textContent=original?'查看试穿预览':'回到原片'
+ $('snap').hidden=original
+}
+function closePortrait(){
+ jobId++;job?.abort();job=null
+ if(portraitURL)URL.revokeObjectURL(portraitURL)
+ portraitURL=null
+ for(let k of ['before','after'])$(k).removeAttribute('src')
+ $('download').removeAttribute('href');$('permit').checked=false
+ lab.close();cool=performance.now()+1500
+}
+$('quit').onclick=$('closeLab').onclick=closePortrait
+lab.oncancel=e=>{e.preventDefault();closePortrait()}
+function sheet(title,first,second,label,message,demo=false){
+ $('heading').textContent=title;$('before').src=first;$('after').src=second
+ $('notice').textContent=message;$('caption').textContent=label
+ $('agree').hidden=$('make').hidden=$('download').hidden=true
+ $('make').disabled=true;$('kit').hidden=demo;$('kit').disabled=false
+ $('permit').checked=false;$('closeLab').textContent='返回'
+ lab.showModal()
+}
+$('sample').onclick=()=>sheet('凤鸣  /  碧玉',pics.hero.src,pics.sample.src,'AI 换装样片','预先生成的示例，供对比衣领、肩线与面料。实际生成结果会有差异。',true)
+$('ai').onclick=async()=>{
+ if(!active||busy||lab.open)return
+ const id=++jobId
+ const w=source.videoWidth||source.naturalWidth,h=source.videoHeight||source.naturalHeight
+ if(!w||!h)return
+ const ratio=Math.min(1,1800/Math.max(w,h))
+ const photo=canvas(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio))),g=photo.getContext('2d')
+ if(source===cam){g.translate(photo.width,0);g.scale(-1,1)}
+ g.drawImage(source,0,0,photo.width,photo.height)
+ const cloth=canvas(800,800),c=cloth.getContext('2d')
+ c.fillStyle='#f6f3ef';c.fillRect(0,0,800,800);c.drawImage(atlas[selected],24,24,752,752)
+ sheet('写真试衣 · '+names[selected],photo.toDataURL('image/jpeg',.95),cloth.toDataURL('image/jpeg',.96),'服装参考','正在检查本机写真服务…')
+ let enabled=false
+ if(location.origin==='http://127.0.0.1:8787'){
+  try{enabled=(await (await fetch('/status',{cache:'no-store'})).json()).enabled===true}catch{}
+ }
+ if(id!==jobId)return
+ $('agree').hidden=$('make').hidden=!enabled
+ $('notice').textContent=enabled?'仅发送上方两张图，用于一次云端换装。生成按服务商规则计费，面部和衣物细节可能变化。':'未连接云端。可导出双图素材交给图像编辑工具，或由店员启动写真服务。'
+}
+$('permit').onchange=()=>$('make').disabled=!$('permit').checked
+$('kit').onclick=()=>{
+ const a=$('before'),b=$('after')
+ if(!a.naturalWidth||!b.naturalWidth)return
+ const out=canvas(2400,1600),g=out.getContext('2d');g.fillStyle='#faf8f5';g.fillRect(0,0,2400,1600)
+ const k=Math.min(1460/a.naturalWidth,1520/a.naturalHeight)
+ g.drawImage(a,750-a.naturalWidth*k/2,800-a.naturalHeight*k/2,a.naturalWidth*k,a.naturalHeight*k)
+ g.drawImage(b,1510,360,880,880)
+ const link=document.createElement('a');link.href=out.toDataURL('image/jpeg',.96);link.download='ForceCity-reference-'+Date.now()+'.jpg';link.click()
+ $('notice').textContent='素材含本人原照，请妥善保存。可将素材发给图像编辑工具并输入“给左图人物穿上右图服装，保留脸、姿势和背景，只输出换装后的单张照片。”'
+}
+$('make').onclick=async()=>{
+ if(job||!$('permit').checked||$('agree').hidden)return
+ const id=jobId;job=new AbortController()
+ $('make').disabled=$('kit').disabled=true;$('agree').hidden=true
+ $('notice').textContent='正在生成，可能需要几分钟。关闭后停止等待，云端仍可能完成并计费。'
+ $('closeLab').textContent='停止等待'
+ try{
+  const res=await fetch('/portrait',{method:'POST',headers:{'Content-Type':'application/json'},signal:job.signal,body:JSON.stringify({person:$('before').src,garment:$('after').src,consent:true})})
+  if(!res.ok)throw Error((await res.text()).slice(0,110))
+  const blob=await res.blob()
+  if(id!==jobId)return
+  portraitURL=URL.createObjectURL(blob);await load(portraitURL)
+  if(id!==jobId)return
+  $('after').src=portraitURL;$('caption').textContent='AI 写真'
+  $('kit').hidden=$('make').hidden=true;$('download').hidden=false;$('download').href=portraitURL
+  $('download').download='ForceCity-AI-'+Date.now()+'.'+blob.type.split('/')[1]
+  $('notice').textContent='请检查五官、领口和手部，满意后保存。关闭此窗口会清除本次预览。'
+ }catch(e){
+  if(id!==jobId)return
+  if(portraitURL)URL.revokeObjectURL(portraitURL);portraitURL=null
+  $('notice').textContent='生成未完成。'+e.message
+  $('kit').disabled=false;$('agree').hidden=false;$('permit').checked=false
+ }finally{if(id===jobId){job=null;$('closeLab').textContent='返回'}}
+}
